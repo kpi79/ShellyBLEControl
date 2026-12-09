@@ -21,7 +21,7 @@ body {
     background: linear-gradient(
         160deg, #172b49, #080d1b 50%
     );
-    color: #ffffff;
+    color: white;
     font-family: -apple-system,
         BlinkMacSystemFont, sans-serif;
     color-scheme: dark;
@@ -148,7 +148,7 @@ button:disabled {
     <h1>SHELLY CONTROL</h1>
 
     <div class="subtitle">
-        Diagnose-Version 2.0
+        Diagnose-Version 2.1
     </div>
 </header>
 
@@ -208,7 +208,7 @@ button:disabled {
 </div>
 
 <div class="version">
-    ShellyBLEControl · Version 2.0
+    ShellyBLEControl · Version 2.1
 </div>
 
 </main>
@@ -216,7 +216,7 @@ button:disabled {
 <script>
 "use strict";
 
-// Shelly Bluetooth UUIDs
+// Bluetooth UUIDs
 
 const SERVICE =
     "5f6d4f53-5f52-5043-5f53-56435f49445f";
@@ -318,7 +318,7 @@ function disconnected() {
 }
 
 
-// GATT-Eigenschaften anzeigen
+// GATT-Eigenschaften
 
 function properties(characteristic) {
     const p = characteristic.properties;
@@ -334,6 +334,29 @@ function properties(characteristic) {
     return names.filter(
         name => p[name]
     ).join(", ") || "Keine";
+}
+
+
+// Verfügbare Schreibmethoden
+
+function inspectWriteMethods(
+    characteristic,
+    name
+) {
+    log(
+        name + " writeValue: " +
+        typeof characteristic.writeValue
+    );
+
+    log(
+        name + " writeValueWithResponse: " +
+        typeof characteristic.writeValueWithResponse
+    );
+
+    log(
+        name + " writeValueWithoutResponse: " +
+        typeof characteristic.writeValueWithoutResponse
+    );
 }
 
 
@@ -416,6 +439,11 @@ async function connect() {
         log("OK: Data gefunden");
         log("Data: " + properties(dataChar));
 
+        inspectWriteMethods(
+            dataChar,
+            "Data"
+        );
+
         step = "TX-Characteristic";
 
         log("5: Suche TX-Control");
@@ -427,6 +455,11 @@ async function connect() {
 
         log("OK: TX gefunden");
         log("TX: " + properties(txChar));
+
+        inspectWriteMethods(
+            txChar,
+            "TX"
+        );
 
         step = "RX-Characteristic";
 
@@ -485,7 +518,8 @@ async function connect() {
 }
 
 
-// Bluetooth-Schreibmethode
+// NEU IN VERSION 2.1
+// Bevorzugt die ältere Schreibmethode
 
 async function writeCharacteristic(
     characteristic,
@@ -500,11 +534,28 @@ async function writeCharacteristic(
     );
 
     if (
+        (p.write || p.writeWithoutResponse) &&
+        typeof characteristic.writeValue
+            === "function"
+    ) {
+        log(
+            name +
+            ": Legacy writeValue()"
+        );
+
+        await characteristic.writeValue(
+            bytes
+        );
+
+    } else if (
         p.write &&
         typeof characteristic.writeValueWithResponse
             === "function"
     ) {
-        log(name + ": Write With Response");
+        log(
+            name +
+            ": writeValueWithResponse()"
+        );
 
         await characteristic
             .writeValueWithResponse(bytes);
@@ -514,23 +565,18 @@ async function writeCharacteristic(
         typeof characteristic.writeValueWithoutResponse
             === "function"
     ) {
-        log(name + ": Write Without Response");
+        log(
+            name +
+            ": writeValueWithoutResponse()"
+        );
 
         await characteristic
             .writeValueWithoutResponse(bytes);
 
-    } else if (
-        (p.write || p.writeWithoutResponse) &&
-        typeof characteristic.writeValue
-            === "function"
-    ) {
-        log(name + ": Legacy WriteValue");
-
-        await characteristic.writeValue(bytes);
-
     } else {
         throw new Error(
-            name + ": Keine Schreibmethode verfügbar"
+            name +
+            ": Keine passende Schreibmethode"
         );
     }
 
@@ -951,7 +997,8 @@ $("copyLog").addEventListener(
 
 // Startdiagnose
 
-log("ShellyBLEControl Version 2.0");
+log("ShellyBLEControl Version 2.1");
+log("Schreibmodus: Legacy bevorzugt");
 
 log(
     "HTTPS: " +
