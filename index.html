@@ -1,212 +1,974 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#080d1b">
+
 <title>ShellyBLEControl</title>
+
 <style>
-:root{color-scheme:dark;--bg:#080d1b;--panel:#121b2e;--muted:#91a0b8;--blue:#2785ff;--line:#26334b}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#1a3155 0,#080d1b 55%);color:#f5f8ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:calc(22px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom))}
-main{max-width:520px;margin:0 auto}
-header{text-align:center;margin:14px 0 28px}
-.kicker{font-size:12px;letter-spacing:2.4px;color:#8fbaff;font-weight:700}
-h1{font-size:27px;margin:9px 0 5px;letter-spacing:.3px}
-.sub{font-size:13px;color:var(--muted)}
-.card{background:linear-gradient(145deg,rgba(24,36,59,.96),rgba(15,24,41,.96));border:1px solid var(--line);border-radius:22px;padding:19px;margin:14px 0;box-shadow:0 12px 35px #0003}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px;font-weight:700}
-.value{font-size:15px;font-weight:650;margin-top:6px}
-.dot{width:9px;height:9px;border-radius:50%;background:#68758a;display:inline-block;margin-right:8px}
-.dot.on{background:#35d49a;box-shadow:0 0 12px #35d49a88}
-button{font:inherit;border:0;cursor:pointer}
-.connect{width:100%;padding:16px;border-radius:15px;background:#243957;color:#fff;font-size:16px;font-weight:700;margin-top:14px}
-.connect:disabled,.pulse:disabled{opacity:.42;cursor:not-allowed}
-.status{text-align:center;padding:25px 10px 19px}
-.status .state{font-size:34px;font-weight:800;letter-spacing:1px;margin:8px 0}
-.status .hint{font-size:13px;color:var(--muted)}
-.pulse{width:100%;min-height:112px;border-radius:24px;background:linear-gradient(135deg,#3999ff,#1766e9 65%,#1253c7);color:white;font-size:23px;font-weight:800;letter-spacing:.3px;box-shadow:0 12px 28px #1265df55;margin:9px 0 5px}
-.pulse small{display:block;font-size:12px;font-weight:600;opacity:.86;margin-top:7px;letter-spacing:.7px}
-.secondary{background:#202d43;color:#dce8fa;border:1px solid #35445e;border-radius:13px;padding:13px 15px;font-size:14px;font-weight:650}
-.actions{display:flex;gap:10px;margin-top:14px}
-.actions button{flex:1}
-.note{font-size:12px;line-height:1.5;color:var(--muted);text-align:center;margin:18px 8px}
-#log{font:12px/1.5 ui-monospace,Menlo,monospace;color:#aabbd4;white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto}
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 24px 18px;
+    min-height: 100vh;
+    background: linear-gradient(
+        160deg, #172b49, #080d1b 50%
+    );
+    color: #ffffff;
+    font-family: -apple-system,
+        BlinkMacSystemFont, sans-serif;
+    color-scheme: dark;
+}
+
+main {
+    max-width: 480px;
+    margin: auto;
+}
+
+header {
+    text-align: center;
+    margin: 20px 0 30px;
+}
+
+h1 {
+    font-size: 28px;
+    margin: 8px 0;
+}
+
+.subtitle {
+    color: #91a0b8;
+    font-size: 13px;
+    letter-spacing: 1.5px;
+}
+
+.card {
+    background: #141e31;
+    border: 1px solid #29364d;
+    border-radius: 22px;
+    padding: 20px;
+    margin-bottom: 16px;
+}
+
+.label {
+    color: #91a0b8;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+}
+
+#connection {
+    font-size: 18px;
+    font-weight: bold;
+    margin: 12px 0;
+}
+
+button {
+    border: none;
+    border-radius: 15px;
+    padding: 16px;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    width: 100%;
+    margin-top: 12px;
+    background: #263d5e;
+}
+
+button:disabled {
+    opacity: 0.35;
+}
+
+#pulse {
+    background: linear-gradient(
+        135deg, #3999ff, #1459d4
+    );
+    min-height: 110px;
+    font-size: 23px;
+    border-radius: 24px;
+    box-shadow: 0 10px 30px #1766e944;
+    margin-bottom: 20px;
+}
+
+#pulse small {
+    display: block;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+.status {
+    text-align: center;
+}
+
+#relay {
+    font-size: 38px;
+    font-weight: bold;
+    margin: 15px 0;
+}
+
+#log {
+    font-family: monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 420px;
+    overflow-y: auto;
+    color: #c1d1e8;
+    margin-top: 15px;
+}
+
+#disconnect {
+    background: #343044;
+}
+
+.version {
+    text-align: center;
+    font-size: 12px;
+    color: #8290a7;
+}
 </style>
 </head>
+
 <body>
 <main>
+
 <header>
- <div class="kicker">BLUETOOTH LE · GEN4</div>
- <h1>SHELLY CONTROL</h1>
- <div class="sub">Private Shelly BLE controller</div>
+    <div class="subtitle">
+        BLUETOOTH LE · GEN4
+    </div>
+
+    <h1>SHELLY CONTROL</h1>
+
+    <div class="subtitle">
+        Diagnose-Version 2.0
+    </div>
 </header>
 
-<section class="card">
- <div class="row">
-  <div><div class="label">Verbindung</div><div class="value"><span id="dot" class="dot"></span><span id="connection">Nicht verbunden</span></div></div>
-  <div class="label" id="deviceShort">Shelly 1 Gen4</div>
- </div>
- <button class="connect" id="connect">Mit Shelly verbinden</button>
- <div class="actions">
-  <button class="secondary" id="refresh" disabled>Status aktualisieren</button>
-  <button class="secondary" id="disconnect" disabled>Trennen</button>
- </div>
-</section>
+<div class="card">
+    <div class="label">Verbindung</div>
 
-<section class="card status">
- <div class="label">Relaisstatus</div>
- <div class="state" id="relayState">— —</div>
- <div class="hint" id="relayHint">Bitte zuerst verbinden</div>
-</section>
+    <div id="connection">
+        ⚪ Nicht verbunden
+    </div>
 
-<button class="pulse" id="pulse" disabled>IMPULS AUSLÖSEN<small>Fester Schaltimpuls · 0,5 Sekunden</small></button>
+    <button id="connect">
+        Mit Shelly verbinden
+    </button>
 
-<section class="card">
- <div class="label">Geräteinformationen</div>
- <div class="value" id="deviceName">Shelly1G4-7C2C677DF9F0</div>
- <div class="sub" style="margin-top:7px">Bluetooth Low Energy · RPC</div>
-</section>
+    <button id="disconnect" disabled>
+        Verbindung trennen
+    </button>
+</div>
 
-<section class="card">
- <div class="label" style="margin-bottom:10px">Verbindungsprotokoll</div>
- <div id="log">Bereit.</div>
-</section>
-<p class="note">Der Impuls schaltet das Relais für 0,5 Sekunden ein und danach automatisch aus. Bitte zunächst ohne gefährliche oder netzspannungsführende Last testen.</p>
+<div class="card status">
+    <div class="label">Relaisstatus</div>
+
+    <div id="relay">---</div>
+
+    <button id="refresh" disabled>
+        Status aktualisieren
+    </button>
+</div>
+
+<button id="pulse" disabled>
+    IMPULS AUSLÖSEN
+    <small>0,5 Sekunden</small>
+</button>
+
+<div class="card">
+    <div class="label">Geräteinformationen</div>
+
+    <p>Shelly 1 Gen4</p>
+
+    <p style="font-size:13px;color:#91a0b8">
+        Shelly1G4-7C2C677DF9F0
+    </p>
+</div>
+
+<div class="card">
+    <div class="label">Diagnoseprotokoll</div>
+
+    <div id="log"></div>
+
+    <button id="copyLog">
+        Protokoll kopieren
+    </button>
+
+    <button id="clearLog">
+        Protokoll löschen
+    </button>
+</div>
+
+<div class="version">
+    ShellyBLEControl · Version 2.0
+</div>
+
 </main>
 
 <script>
-(() => {
 "use strict";
-const SERVICE = "5f6d4f53-5f52-5043-5f53-56435f49445f";
-const DATA = "5f6d4f53-5f52-5043-5f64-6174615f5f5f";
-const TX = "5f6d4f53-5f52-5043-5f74-785f63746c5f";
-const RX = "5f6d4f53-5f52-5043-5f72-785f63746c5f";
-const TARGET = "Shelly1G4-7C2C677DF9F0";
-const $ = id => document.getElementById(id);
-let device=null, server=null, dataChar=null, txChar=null, rxChar=null;
-let responseWaiter=null, responseLength=null, readingResponse=false;
 
-function log(message){
- const el=$("log");
- const stamp=new Date().toLocaleTimeString();
- el.textContent += "\n"+stamp+"  "+message;
- el.scrollTop=el.scrollHeight;
-}
-function setConnected(yes){
- $("dot").classList.toggle("on",yes);
- $("connection").textContent=yes?"Verbunden":"Nicht verbunden";
- $("connect").disabled=yes;
- $("refresh").disabled=!yes;
- $("disconnect").disabled=!yes;
- $("pulse").disabled=!yes;
-}
-function u32be(n){return new Uint8Array([(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255]);}
-function readU32be(bytes){return ((bytes[0]<<24)>>>0)+(bytes[1]<<16)+(bytes[2]<<8)+bytes[3];}
-function concat(parts,total){
- const out=new Uint8Array(total);let offset=0;
- for(const p of parts){const take=Math.min(p.length,total-offset);out.set(p.subarray(0,take),offset);offset+=take;if(offset>=total)break;}
- return out;
-}
-function writeChunkSize(){return 20;}
+// Shelly Bluetooth UUIDs
 
-async function readRpcResponse(length){
- if(readingResponse) throw new Error("Antwort wird bereits gelesen");
- readingResponse=true;
- try{
-  const parts=[];let total=0;let attempts=0;
-  while(total<length && attempts<40){
-   attempts++;
-   const value=await dataChar.readValue();
-   const bytes=new Uint8Array(value.buffer,value.byteOffset,value.byteLength);
-   if(bytes.length===0) throw new Error("Leerer BLE-Datenblock");
-   parts.push(new Uint8Array(bytes));total+=bytes.length;
-  }
-  if(total<length) throw new Error("Antwort unvollständig ("+total+"/"+length+" Bytes)");
-  const payload=concat(parts,length);
-  const text=new TextDecoder().decode(payload);
-  let parsed;try{parsed=JSON.parse(text);}catch{throw new Error("Ungültige JSON-Antwort: "+text);}
-  if(responseWaiter){responseWaiter.resolve(parsed);responseWaiter=null;}
- }catch(e){if(responseWaiter){responseWaiter.reject(e);responseWaiter=null;}throw e;}
- finally{readingResponse=false;responseLength=null;}
+const SERVICE =
+    "5f6d4f53-5f52-5043-5f53-56435f49445f";
+
+const DATA =
+    "5f6d4f53-5f52-5043-5f64-6174615f5f5f";
+
+const TX =
+    "5f6d4f53-5f52-5043-5f74-785f63746c5f";
+
+const RX =
+    "5f6d4f53-5f52-5043-5f72-785f63746c5f";
+
+const DEVICE_NAME =
+    "Shelly1G4-7C2C677DF9F0";
+
+let device = null;
+let server = null;
+let dataChar = null;
+let txChar = null;
+let rxChar = null;
+
+let pending = null;
+let busy = false;
+let ready = false;
+let nextId = 1;
+
+const $ = id =>
+    document.getElementById(id);
+
+
+// Diagnoseprotokoll
+
+function log(message) {
+    const time =
+        new Date().toLocaleTimeString();
+
+    $("log").textContent +=
+        time + "  " + message + "\n";
+
+    $("log").scrollTop =
+        $("log").scrollHeight;
 }
-async function onRx(event){
- const bytes=new Uint8Array(event.target.value.buffer,event.target.value.byteOffset,event.target.value.byteLength);
- if(bytes.length>=4){
-  const n=readU32be(bytes);
-  if(n>0 && n<65536){responseLength=n;try{await readRpcResponse(n);}catch(e){log("Antwortfehler: "+e.message);}}
- }
+
+function logError(step, error) {
+    log(
+        "FEHLER [" + step + "]: " +
+        error.name + ": " +
+        error.message
+    );
 }
-function rpc(method,params){
- if(!dataChar||!txChar||!rxChar)return Promise.reject(new Error("Nicht verbunden"));
- const json=JSON.stringify({id:1,src:"shellyblecontrol",method,params});
- const payload=new TextEncoder().encode(json);
- return new Promise(async(resolve,reject)=>{
-  responseWaiter={resolve,reject};
-  try{
-   await txChar.writeValueWithResponse(u32be(payload.length));
-   for(let i=0;i<payload.length;i+=writeChunkSize()){
-    await dataChar.writeValueWithResponse(payload.slice(i,i+writeChunkSize()));
-   }
-   log("RPC gesendet: "+method);
-  }catch(e){responseWaiter=null;reject(e);}
-  setTimeout(()=>{if(responseWaiter){responseWaiter=null;reject(new Error("Zeitüberschreitung: keine Shelly-Antwort"));}},7000);
- });
+
+
+// Benutzeroberfläche
+
+function updateButtons() {
+    const connected =
+        Boolean(device?.gatt?.connected);
+
+    $("connect").disabled =
+        busy || connected;
+
+    $("disconnect").disabled =
+        busy || !connected;
+
+    $("refresh").disabled =
+        busy || !ready || !connected;
+
+    $("pulse").disabled =
+        busy || !ready || !connected;
 }
-async function updateStatus(){
- const result=await rpc("Switch.GetStatus",{id:0});
- const status=result.result||result;
- const on=!!status.output;
- $("relayState").textContent=on?"EIN":"AUS";
- $("relayState").style.color=on?"#55dca9":"#f5f8ff";
- $("relayHint").textContent="Shelly meldet den aktuellen Relaiszustand";
- log("Relaisstatus: "+(on?"EIN":"AUS"));
+
+function setRelayUnknown() {
+    $("relay").textContent = "---";
+    $("relay").style.color = "#ffffff";
 }
-async function connect(){
- try{
-  if(!navigator.bluetooth){throw new Error("Web Bluetooth nicht verfügbar. beacio in Safari aktivieren und HTTPS verwenden.");}
-  log("Suche Shelly…");
-  device=await navigator.bluetooth.requestDevice({
-   filters:[{name:TARGET}],
-   optionalServices:[SERVICE]
-  });
-  device.addEventListener("gattserverdisconnected",()=>{
-   server=null;dataChar=txChar=rxChar=null;setConnected(false);
-   $("relayState").textContent="— —";$("relayHint").textContent="Verbindung getrennt";
-   log("Bluetooth-Verbindung getrennt");
-  });
-  server=await device.gatt.connect();
-  const service=await server.getPrimaryService(SERVICE);
-  dataChar=await service.getCharacteristic(DATA);
-  txChar=await service.getCharacteristic(TX);
-  rxChar=await service.getCharacteristic(RX);
-  await rxChar.startNotifications();
-  rxChar.addEventListener("characteristicvaluechanged",onRx);
-  $("deviceName").textContent=device.name||TARGET;
-  setConnected(true);
-  log("Verbunden mit "+(device.name||TARGET));
-  await updateStatus();
- }catch(e){log("Verbindung fehlgeschlagen: "+e.message);$("relayHint").textContent=e.message;setConnected(false);}
+
+function disconnected() {
+    ready = false;
+
+    if (pending) {
+        pending.reject(
+            new Error("Bluetooth getrennt")
+        );
+    }
+
+    server = null;
+    dataChar = null;
+    txChar = null;
+    rxChar = null;
+
+    $("connection").textContent =
+        "⚪ Nicht verbunden";
+
+    setRelayUnknown();
+    updateButtons();
+
+    log("Bluetooth-Verbindung getrennt");
 }
-async function pulse(){
- $("pulse").disabled=true;
- try{
-  await rpc("Switch.Set",{id:0,on:true,toggle_after:0.5});
-  log("0,5-Sekunden-Impuls ausgelöst");
-  setTimeout(()=>{if(server&&server.connected)updateStatus().catch(e=>log(e.message));},800);
- }catch(e){log("Impuls fehlgeschlagen: "+e.message);alert("Impuls fehlgeschlagen: "+e.message);}
- finally{$("pulse").disabled=!(server&&server.connected);}
+
+
+// GATT-Eigenschaften anzeigen
+
+function properties(characteristic) {
+    const p = characteristic.properties;
+
+    const names = [
+        "read",
+        "write",
+        "writeWithoutResponse",
+        "notify",
+        "indicate"
+    ];
+
+    return names.filter(
+        name => p[name]
+    ).join(", ") || "Keine";
 }
-$("connect").addEventListener("click",connect);
-$("refresh").addEventListener("click",()=>updateStatus().catch(e=>log("Statusfehler: "+e.message)));
-$("pulse").addEventListener("click",pulse);
-$("disconnect").addEventListener("click",()=>{
- if(device&&device.gatt.connected)device.gatt.disconnect();
-});
-if(!window.isSecureContext)log("Hinweis: Diese Seite muss über HTTPS geöffnet werden.");
-if(!navigator.bluetooth)log("Web Bluetooth nicht erkannt. beacio-Erweiterung in Safari prüfen.");
-})();
+
+
+// Bluetooth verbinden
+
+async function connect() {
+    if (busy) return;
+
+    busy = true;
+    ready = false;
+    updateButtons();
+
+    let step = "Bluetooth API";
+
+    try {
+        log("------------------------");
+        log("Verbindungsaufbau gestartet");
+
+        if (!navigator.bluetooth) {
+            throw new Error(
+                "Web Bluetooth nicht verfügbar"
+            );
+        }
+
+        log("OK: Web Bluetooth verfügbar");
+
+        step = "Geräteauswahl";
+
+        log("1: Suche Shelly");
+
+        device =
+            await navigator.bluetooth.requestDevice({
+                filters: [
+                    { name: DEVICE_NAME }
+                ],
+                optionalServices: [
+                    SERVICE
+                ]
+            });
+
+        log("OK: Gerät ausgewählt");
+        log(device.name || DEVICE_NAME);
+
+        device.addEventListener(
+            "gattserverdisconnected",
+            disconnected
+        );
+
+        step = "GATT-Verbindung";
+
+        log("2: Verbinde GATT");
+
+        server = await device.gatt.connect();
+
+        log("OK: GATT verbunden");
+
+        $("connection").textContent =
+            "🟡 GATT verbunden";
+
+        step = "Shelly-Service";
+
+        log("3: Suche Shelly-Service");
+
+        const service =
+            await server.getPrimaryService(
+                SERVICE
+            );
+
+        log("OK: Service gefunden");
+
+        step = "Data-Characteristic";
+
+        log("4: Suche Data");
+
+        dataChar =
+            await service.getCharacteristic(
+                DATA
+            );
+
+        log("OK: Data gefunden");
+        log("Data: " + properties(dataChar));
+
+        step = "TX-Characteristic";
+
+        log("5: Suche TX-Control");
+
+        txChar =
+            await service.getCharacteristic(
+                TX
+            );
+
+        log("OK: TX gefunden");
+        log("TX: " + properties(txChar));
+
+        step = "RX-Characteristic";
+
+        log("6: Suche RX-Control");
+
+        rxChar =
+            await service.getCharacteristic(
+                RX
+            );
+
+        log("OK: RX gefunden");
+        log("RX: " + properties(rxChar));
+
+        step = "RX Notifications";
+
+        log("7: Aktiviere Notifications");
+
+        rxChar.addEventListener(
+            "characteristicvaluechanged",
+            onNotification
+        );
+
+        await rxChar.startNotifications();
+
+        log("OK: Notifications aktiviert");
+
+        step = "Statusabfrage";
+
+        log("8: Starte Switch.GetStatus");
+
+        await readStatus();
+
+        ready = true;
+
+        $("connection").textContent =
+            "🟢 Verbunden";
+
+        log("VERBINDUNG ERFOLGREICH");
+
+    } catch (error) {
+        logError(step, error);
+
+        ready = false;
+
+        $("connection").textContent =
+            device?.gatt?.connected
+            ? "🟡 Verbunden – RPC-Fehler"
+            : "🔴 Verbindungsfehler";
+
+        setRelayUnknown();
+
+    } finally {
+        busy = false;
+        updateButtons();
+    }
+}
+
+
+// Bluetooth-Schreibmethode
+
+async function writeCharacteristic(
+    characteristic,
+    bytes,
+    name
+) {
+    const p = characteristic.properties;
+
+    log(
+        name + ": Schreibe " +
+        bytes.length + " Bytes"
+    );
+
+    if (
+        p.write &&
+        typeof characteristic.writeValueWithResponse
+            === "function"
+    ) {
+        log(name + ": Write With Response");
+
+        await characteristic
+            .writeValueWithResponse(bytes);
+
+    } else if (
+        p.writeWithoutResponse &&
+        typeof characteristic.writeValueWithoutResponse
+            === "function"
+    ) {
+        log(name + ": Write Without Response");
+
+        await characteristic
+            .writeValueWithoutResponse(bytes);
+
+    } else if (
+        (p.write || p.writeWithoutResponse) &&
+        typeof characteristic.writeValue
+            === "function"
+    ) {
+        log(name + ": Legacy WriteValue");
+
+        await characteristic.writeValue(bytes);
+
+    } else {
+        throw new Error(
+            name + ": Keine Schreibmethode verfügbar"
+        );
+    }
+
+    log("OK: " + name + " geschrieben");
+}
+
+
+// 4-Byte-Längenpräfix
+
+function encodeLength(length) {
+    const buffer = new ArrayBuffer(4);
+
+    new DataView(buffer).setUint32(
+        0, length, false
+    );
+
+    return new Uint8Array(buffer);
+}
+
+
+// RPC-Anfrage
+
+async function rpc(method, params) {
+    if (!dataChar || !txChar || !rxChar) {
+        throw new Error("GATT nicht bereit");
+    }
+
+    if (pending) {
+        throw new Error("RPC bereits aktiv");
+    }
+
+    const id = nextId++;
+
+    const request = {
+        id: id,
+        src: "shellyblecontrol",
+        method: method,
+        params: params
+    };
+
+    const json = JSON.stringify(request);
+
+    const bytes =
+        new TextEncoder().encode(json);
+
+    log("RPC: " + method);
+    log("JSON: " + json);
+    log("Länge: " + bytes.length);
+
+    let transaction;
+
+    const response = new Promise(
+        (resolve, reject) => {
+            transaction = {
+                id: id,
+                writing: true,
+                length: null,
+                reading: false,
+                timer: null,
+
+                resolve(value) {
+                    clearTimeout(this.timer);
+
+                    if (pending === this) {
+                        pending = null;
+                    }
+
+                    resolve(value);
+                },
+
+                reject(error) {
+                    clearTimeout(this.timer);
+
+                    if (pending === this) {
+                        pending = null;
+                    }
+
+                    reject(error);
+                }
+            };
+
+            pending = transaction;
+
+            transaction.timer = setTimeout(
+                () => transaction.reject(
+                    new Error(
+                        "Keine RPC-Antwort innerhalb 10 Sekunden"
+                    )
+                ),
+                10000
+            );
+        }
+    );
+
+    response.catch(() => {});
+
+    try {
+        log("TX: Sende Längenpräfix");
+
+        await writeCharacteristic(
+            txChar,
+            encodeLength(bytes.length),
+            "TX-Control"
+        );
+
+        log("Data: Sende JSON");
+
+        for (
+            let offset = 0;
+            offset < bytes.length;
+            offset += 20
+        ) {
+            if (pending !== transaction) {
+                throw new Error("RPC abgebrochen");
+            }
+
+            const chunk = bytes.slice(
+                offset, offset + 20
+            );
+
+            await writeCharacteristic(
+                dataChar,
+                chunk,
+                "Data-Block " +
+                (Math.floor(offset / 20) + 1)
+            );
+        }
+
+        log("RPC vollständig gesendet");
+
+        transaction.writing = false;
+
+        if (transaction.length !== null) {
+            readResponse(transaction);
+        }
+
+    } catch (error) {
+        logError("RPC-Schreiben", error);
+        transaction.reject(error);
+    }
+
+    return await response;
+}
+
+
+// RX-Benachrichtigungen
+
+function onNotification(event) {
+    try {
+        const value = event.target.value;
+
+        log(
+            "RX Notification: " +
+            value.byteLength + " Bytes"
+        );
+
+        if (value.byteLength < 4) {
+            throw new Error(
+                "RX-Längenpräfix zu kurz"
+            );
+        }
+
+        const length =
+            value.getUint32(0, false);
+
+        log("RX Antwortlänge: " + length);
+
+        if (!pending) {
+            log("Keine aktive RPC-Anfrage");
+            return;
+        }
+
+        if (length === 0 || length > 65536) {
+            throw new Error(
+                "Ungültige Antwortlänge"
+            );
+        }
+
+        pending.length = length;
+
+        if (!pending.writing) {
+            readResponse(pending);
+        }
+
+    } catch (error) {
+        logError("RX Notification", error);
+
+        if (pending) {
+            pending.reject(error);
+        }
+    }
+}
+
+
+// Antwort lesen
+
+async function readResponse(transaction) {
+    if (transaction.reading) return;
+
+    transaction.reading = true;
+
+    try {
+        const length = transaction.length;
+        const buffer = new Uint8Array(length);
+
+        let offset = 0;
+
+        log("Lese Shelly-Antwort");
+
+        while (offset < length) {
+            if (pending !== transaction) {
+                throw new Error("RPC abgebrochen");
+            }
+
+            const value =
+                await dataChar.readValue();
+
+            const chunk = new Uint8Array(
+                value.buffer,
+                value.byteOffset,
+                value.byteLength
+            );
+
+            if (chunk.length === 0) {
+                throw new Error(
+                    "Leerer Datenblock"
+                );
+            }
+
+            const count = Math.min(
+                chunk.length,
+                length - offset
+            );
+
+            buffer.set(
+                chunk.subarray(0, count),
+                offset
+            );
+
+            offset += count;
+
+            log(
+                "RX Data: " +
+                offset + "/" + length
+            );
+        }
+
+        const json =
+            new TextDecoder().decode(buffer);
+
+        log("Antwort: " + json);
+
+        const result = JSON.parse(json);
+
+        if (result.id !== transaction.id) {
+            throw new Error(
+                "RPC-ID stimmt nicht überein"
+            );
+        }
+
+        if (result.error) {
+            throw new Error(
+                JSON.stringify(result.error)
+            );
+        }
+
+        transaction.resolve(result);
+
+    } catch (error) {
+        logError("Antwort lesen", error);
+        transaction.reject(error);
+    }
+}
+
+
+// Relaisstatus
+
+async function readStatus() {
+    const response = await rpc(
+        "Switch.GetStatus",
+        { id: 0 }
+    );
+
+    if (
+        typeof response.result?.output
+            !== "boolean"
+    ) {
+        throw new Error(
+            "Ungültige Statusantwort"
+        );
+    }
+
+    const on = response.result.output;
+
+    $("relay").textContent =
+        on ? "EIN" : "AUS";
+
+    $("relay").style.color =
+        on ? "#35d49a" : "#ffffff";
+
+    log("Relaisstatus: " + (on ? "EIN" : "AUS"));
+}
+
+
+// Status aktualisieren
+
+async function refresh() {
+    if (busy || !ready) return;
+
+    busy = true;
+    updateButtons();
+
+    try {
+        await readStatus();
+
+    } catch (error) {
+        setRelayUnknown();
+        ready = false;
+        logError("Statusabfrage", error);
+
+    } finally {
+        busy = false;
+        updateButtons();
+    }
+}
+
+
+// 0,5-Sekunden-Impuls
+
+async function pulse() {
+    if (busy || !ready) return;
+
+    busy = true;
+    updateButtons();
+
+    try {
+        log("Starte 0,5-Sekunden-Impuls");
+
+        await rpc(
+            "Switch.Set",
+            {
+                id: 0,
+                on: true,
+                toggle_after: 0.5
+            }
+        );
+
+        log("Impuls vom Shelly bestätigt");
+
+        await new Promise(
+            resolve => setTimeout(resolve, 900)
+        );
+
+        await readStatus();
+
+    } catch (error) {
+        ready = false;
+        setRelayUnknown();
+
+        logError("Impuls", error);
+
+        alert(
+            "Schaltzustand unklar. " +
+            "Bitte Shelly kontrollieren."
+        );
+
+    } finally {
+        busy = false;
+        updateButtons();
+    }
+}
+
+
+// Schaltflächen
+
+$("connect").addEventListener(
+    "click", connect
+);
+
+$("disconnect").addEventListener(
+    "click", () => {
+        if (device?.gatt?.connected) {
+            device.gatt.disconnect();
+        }
+    }
+);
+
+$("refresh").addEventListener(
+    "click", refresh
+);
+
+$("pulse").addEventListener(
+    "click", pulse
+);
+
+$("clearLog").addEventListener(
+    "click", () => {
+        $("log").textContent = "";
+        log("Protokoll gelöscht");
+    }
+);
+
+$("copyLog").addEventListener(
+    "click", async () => {
+        try {
+            await navigator.clipboard.writeText(
+                $("log").textContent
+            );
+
+            log("Protokoll kopiert");
+
+        } catch (error) {
+            logError("Kopieren", error);
+        }
+    }
+);
+
+
+// Startdiagnose
+
+log("ShellyBLEControl Version 2.0");
+
+log(
+    "HTTPS: " +
+    (window.isSecureContext ? "OK" : "FEHLER")
+);
+
+log(
+    "Web Bluetooth: " +
+    (navigator.bluetooth
+        ? "Verfügbar"
+        : "Nicht verfügbar")
+);
+
+log("Bereit zum Verbindungsaufbau");
+
+updateButtons();
+
 </script>
 </body>
 </html>
