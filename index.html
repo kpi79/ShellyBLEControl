@@ -90,7 +90,7 @@ button:disabled {
     background: linear-gradient(
         135deg, #3999ff, #1459d4
     );
-    min-height: 110px;
+    min-height: 120px;
     font-size: 23px;
     border-radius: 24px;
     box-shadow: 0 10px 30px #1766e944;
@@ -103,14 +103,12 @@ button:disabled {
     margin-top: 8px;
 }
 
-.status {
-    text-align: center;
+#test {
+    background: #285447;
 }
 
-#relay {
-    font-size: 38px;
-    font-weight: bold;
-    margin: 15px 0;
+#disconnect {
+    background: #343044;
 }
 
 #log {
@@ -125,8 +123,10 @@ button:disabled {
     margin-top: 15px;
 }
 
-#disconnect {
-    background: #343044;
+#status {
+    font-size: 17px;
+    font-weight: bold;
+    margin-top: 12px;
 }
 
 .version {
@@ -148,7 +148,7 @@ button:disabled {
     <h1>SHELLY CONTROL</h1>
 
     <div class="subtitle">
-        Diagnose-Version 2.1
+        Version 2.2 · Ohne Rückmeldung
     </div>
 </header>
 
@@ -168,19 +168,27 @@ button:disabled {
     </button>
 </div>
 
-<div class="card status">
-    <div class="label">Relaisstatus</div>
+<div class="card">
+    <div class="label">
+        Bluetooth-Schreibtest
+    </div>
 
-    <div id="relay">---</div>
+    <div id="status">
+        Noch nicht getestet
+    </div>
 
-    <button id="refresh" disabled>
-        Status aktualisieren
+    <button id="test" disabled>
+        Schreibzugriff testen
     </button>
+
+    <p style="font-size:13px;color:#91a0b8">
+        Der Schreibtest betätigt das Relais nicht.
+    </p>
 </div>
 
 <button id="pulse" disabled>
     IMPULS AUSLÖSEN
-    <small>0,5 Sekunden</small>
+    <small>0,5 Sekunden · Ohne Rückmeldung</small>
 </button>
 
 <div class="card">
@@ -208,15 +216,13 @@ button:disabled {
 </div>
 
 <div class="version">
-    ShellyBLEControl · Version 2.1
+    ShellyBLEControl · Version 2.2
 </div>
 
 </main>
 
 <script>
 "use strict";
-
-// Bluetooth UUIDs
 
 const SERVICE =
     "5f6d4f53-5f52-5043-5f53-56435f49445f";
@@ -227,9 +233,6 @@ const DATA =
 const TX =
     "5f6d4f53-5f52-5043-5f74-785f63746c5f";
 
-const RX =
-    "5f6d4f53-5f52-5043-5f72-785f63746c5f";
-
 const DEVICE_NAME =
     "Shelly1G4-7C2C677DF9F0";
 
@@ -237,11 +240,10 @@ let device = null;
 let server = null;
 let dataChar = null;
 let txChar = null;
-let rxChar = null;
 
-let pending = null;
 let busy = false;
 let ready = false;
+let tested = false;
 let nextId = 1;
 
 const $ = id =>
@@ -270,7 +272,7 @@ function logError(step, error) {
 }
 
 
-// Benutzeroberfläche
+// Schaltflächen aktualisieren
 
 function updateButtons() {
     const connected =
@@ -282,39 +284,33 @@ function updateButtons() {
     $("disconnect").disabled =
         busy || !connected;
 
-    $("refresh").disabled =
-        busy || !ready || !connected;
+    $("test").disabled =
+        busy || !connected || !ready || tested;
 
     $("pulse").disabled =
-        busy || !ready || !connected;
+        busy || !connected || !ready || !tested;
 }
 
-function setRelayUnknown() {
-    $("relay").textContent = "---";
-    $("relay").style.color = "#ffffff";
-}
+
+// Verbindung getrennt
 
 function disconnected() {
     ready = false;
-
-    if (pending) {
-        pending.reject(
-            new Error("Bluetooth getrennt")
-        );
-    }
+    tested = false;
 
     server = null;
     dataChar = null;
     txChar = null;
-    rxChar = null;
 
     $("connection").textContent =
         "⚪ Nicht verbunden";
 
-    setRelayUnknown();
+    $("status").textContent =
+        "Noch nicht getestet";
+
     updateButtons();
 
-    log("Bluetooth-Verbindung getrennt");
+    log("Bluetooth getrennt");
 }
 
 
@@ -323,40 +319,15 @@ function disconnected() {
 function properties(characteristic) {
     const p = characteristic.properties;
 
-    const names = [
+    return [
         "read",
         "write",
         "writeWithoutResponse",
         "notify",
         "indicate"
-    ];
-
-    return names.filter(
+    ].filter(
         name => p[name]
     ).join(", ") || "Keine";
-}
-
-
-// Verfügbare Schreibmethoden
-
-function inspectWriteMethods(
-    characteristic,
-    name
-) {
-    log(
-        name + " writeValue: " +
-        typeof characteristic.writeValue
-    );
-
-    log(
-        name + " writeValueWithResponse: " +
-        typeof characteristic.writeValueWithResponse
-    );
-
-    log(
-        name + " writeValueWithoutResponse: " +
-        typeof characteristic.writeValueWithoutResponse
-    );
 }
 
 
@@ -367,6 +338,8 @@ async function connect() {
 
     busy = true;
     ready = false;
+    tested = false;
+
     updateButtons();
 
     let step = "Bluetooth API";
@@ -380,8 +353,6 @@ async function connect() {
                 "Web Bluetooth nicht verfügbar"
             );
         }
-
-        log("OK: Web Bluetooth verfügbar");
 
         step = "Geräteauswahl";
 
@@ -413,9 +384,6 @@ async function connect() {
 
         log("OK: GATT verbunden");
 
-        $("connection").textContent =
-            "🟡 GATT verbunden";
-
         step = "Shelly-Service";
 
         log("3: Suche Shelly-Service");
@@ -439,11 +407,6 @@ async function connect() {
         log("OK: Data gefunden");
         log("Data: " + properties(dataChar));
 
-        inspectWriteMethods(
-            dataChar,
-            "Data"
-        );
-
         step = "TX-Characteristic";
 
         log("5: Suche TX-Control");
@@ -456,60 +419,28 @@ async function connect() {
         log("OK: TX gefunden");
         log("TX: " + properties(txChar));
 
-        inspectWriteMethods(
-            txChar,
-            "TX"
-        );
-
-        step = "RX-Characteristic";
-
-        log("6: Suche RX-Control");
-
-        rxChar =
-            await service.getCharacteristic(
-                RX
-            );
-
-        log("OK: RX gefunden");
-        log("RX: " + properties(rxChar));
-
-        step = "RX Notifications";
-
-        log("7: Aktiviere Notifications");
-
-        rxChar.addEventListener(
-            "characteristicvaluechanged",
-            onNotification
-        );
-
-        await rxChar.startNotifications();
-
-        log("OK: Notifications aktiviert");
-
-        step = "Statusabfrage";
-
-        log("8: Starte Switch.GetStatus");
-
-        await readStatus();
+        log("RX wird nicht geöffnet");
+        log("Keine Notifications aktiviert");
+        log("Keine automatische Statusabfrage");
 
         ready = true;
 
         $("connection").textContent =
-            "🟢 Verbunden";
+            "🟢 Bluetooth verbunden";
+
+        $("status").textContent =
+            "Bereit für Schreibtest";
 
         log("VERBINDUNG ERFOLGREICH");
+        log("Warte auf manuellen Schreibtest");
 
     } catch (error) {
-        logError(step, error);
-
         ready = false;
 
-        $("connection").textContent =
-            device?.gatt?.connected
-            ? "🟡 Verbunden – RPC-Fehler"
-            : "🔴 Verbindungsfehler";
+        logError(step, error);
 
-        setRelayUnknown();
+        $("connection").textContent =
+            "🔴 Verbindungsfehler";
 
     } finally {
         busy = false;
@@ -518,65 +449,49 @@ async function connect() {
 }
 
 
-// NEU IN VERSION 2.1
-// Bevorzugt die ältere Schreibmethode
+// Bluetooth-Schreibzugriff
 
 async function writeCharacteristic(
     characteristic,
     bytes,
     name
 ) {
-    const p = characteristic.properties;
-
     log(
         name + ": Schreibe " +
         bytes.length + " Bytes"
     );
 
+    log(
+        name + ": HEX " +
+        Array.from(bytes).map(
+            b => b.toString(16).padStart(2, "0")
+        ).join(" ")
+    );
+
     if (
-        (p.write || p.writeWithoutResponse) &&
-        typeof characteristic.writeValue
-            === "function"
-    ) {
-        log(
-            name +
-            ": Legacy writeValue()"
-        );
-
-        await characteristic.writeValue(
-            bytes
-        );
-
-    } else if (
-        p.write &&
+        characteristic.properties.write &&
         typeof characteristic.writeValueWithResponse
             === "function"
     ) {
         log(
-            name +
-            ": writeValueWithResponse()"
+            name + ": writeValueWithResponse()"
         );
 
         await characteristic
             .writeValueWithResponse(bytes);
 
     } else if (
-        p.writeWithoutResponse &&
-        typeof characteristic.writeValueWithoutResponse
+        characteristic.properties.write &&
+        typeof characteristic.writeValue
             === "function"
     ) {
-        log(
-            name +
-            ": writeValueWithoutResponse()"
-        );
+        log(name + ": writeValue()");
 
-        await characteristic
-            .writeValueWithoutResponse(bytes);
+        await characteristic.writeValue(bytes);
 
     } else {
         throw new Error(
-            name +
-            ": Keine passende Schreibmethode"
+            "Keine passende Schreibmethode"
         );
     }
 
@@ -597,21 +512,15 @@ function encodeLength(length) {
 }
 
 
-// RPC-Anfrage
+// RPC senden, ohne Antwort auszuwerten
 
-async function rpc(method, params) {
-    if (!dataChar || !txChar || !rxChar) {
-        throw new Error("GATT nicht bereit");
+async function sendRPC(method, params) {
+    if (!ready || !txChar || !dataChar) {
+        throw new Error("Bluetooth nicht bereit");
     }
-
-    if (pending) {
-        throw new Error("RPC bereits aktiv");
-    }
-
-    const id = nextId++;
 
     const request = {
-        id: id,
+        id: nextId++,
         src: "shellyblecontrol",
         method: method,
         params: params
@@ -626,276 +535,126 @@ async function rpc(method, params) {
     log("JSON: " + json);
     log("Länge: " + bytes.length);
 
-    let transaction;
+    log("TX: Sende Längenpräfix");
 
-    const response = new Promise(
-        (resolve, reject) => {
-            transaction = {
-                id: id,
-                writing: true,
-                length: null,
-                reading: false,
-                timer: null,
-
-                resolve(value) {
-                    clearTimeout(this.timer);
-
-                    if (pending === this) {
-                        pending = null;
-                    }
-
-                    resolve(value);
-                },
-
-                reject(error) {
-                    clearTimeout(this.timer);
-
-                    if (pending === this) {
-                        pending = null;
-                    }
-
-                    reject(error);
-                }
-            };
-
-            pending = transaction;
-
-            transaction.timer = setTimeout(
-                () => transaction.reject(
-                    new Error(
-                        "Keine RPC-Antwort innerhalb 10 Sekunden"
-                    )
-                ),
-                10000
-            );
-        }
+    await writeCharacteristic(
+        txChar,
+        encodeLength(bytes.length),
+        "TX-Control"
     );
 
-    response.catch(() => {});
+    log("Data: Sende RPC-Befehl");
 
-    try {
-        log("TX: Sende Längenpräfix");
+    for (
+        let offset = 0;
+        offset < bytes.length;
+        offset += 20
+    ) {
+        const chunk = bytes.slice(
+            offset,
+            offset + 20
+        );
 
         await writeCharacteristic(
-            txChar,
-            encodeLength(bytes.length),
-            "TX-Control"
-        );
-
-        log("Data: Sende JSON");
-
-        for (
-            let offset = 0;
-            offset < bytes.length;
-            offset += 20
-        ) {
-            if (pending !== transaction) {
-                throw new Error("RPC abgebrochen");
-            }
-
-            const chunk = bytes.slice(
-                offset, offset + 20
-            );
-
-            await writeCharacteristic(
-                dataChar,
-                chunk,
-                "Data-Block " +
-                (Math.floor(offset / 20) + 1)
-            );
-        }
-
-        log("RPC vollständig gesendet");
-
-        transaction.writing = false;
-
-        if (transaction.length !== null) {
-            readResponse(transaction);
-        }
-
-    } catch (error) {
-        logError("RPC-Schreiben", error);
-        transaction.reject(error);
-    }
-
-    return await response;
-}
-
-
-// RX-Benachrichtigungen
-
-function onNotification(event) {
-    try {
-        const value = event.target.value;
-
-        log(
-            "RX Notification: " +
-            value.byteLength + " Bytes"
-        );
-
-        if (value.byteLength < 4) {
-            throw new Error(
-                "RX-Längenpräfix zu kurz"
-            );
-        }
-
-        const length =
-            value.getUint32(0, false);
-
-        log("RX Antwortlänge: " + length);
-
-        if (!pending) {
-            log("Keine aktive RPC-Anfrage");
-            return;
-        }
-
-        if (length === 0 || length > 65536) {
-            throw new Error(
-                "Ungültige Antwortlänge"
-            );
-        }
-
-        pending.length = length;
-
-        if (!pending.writing) {
-            readResponse(pending);
-        }
-
-    } catch (error) {
-        logError("RX Notification", error);
-
-        if (pending) {
-            pending.reject(error);
-        }
-    }
-}
-
-
-// Antwort lesen
-
-async function readResponse(transaction) {
-    if (transaction.reading) return;
-
-    transaction.reading = true;
-
-    try {
-        const length = transaction.length;
-        const buffer = new Uint8Array(length);
-
-        let offset = 0;
-
-        log("Lese Shelly-Antwort");
-
-        while (offset < length) {
-            if (pending !== transaction) {
-                throw new Error("RPC abgebrochen");
-            }
-
-            const value =
-                await dataChar.readValue();
-
-            const chunk = new Uint8Array(
-                value.buffer,
-                value.byteOffset,
-                value.byteLength
-            );
-
-            if (chunk.length === 0) {
-                throw new Error(
-                    "Leerer Datenblock"
-                );
-            }
-
-            const count = Math.min(
-                chunk.length,
-                length - offset
-            );
-
-            buffer.set(
-                chunk.subarray(0, count),
-                offset
-            );
-
-            offset += count;
-
-            log(
-                "RX Data: " +
-                offset + "/" + length
-            );
-        }
-
-        const json =
-            new TextDecoder().decode(buffer);
-
-        log("Antwort: " + json);
-
-        const result = JSON.parse(json);
-
-        if (result.id !== transaction.id) {
-            throw new Error(
-                "RPC-ID stimmt nicht überein"
-            );
-        }
-
-        if (result.error) {
-            throw new Error(
-                JSON.stringify(result.error)
-            );
-        }
-
-        transaction.resolve(result);
-
-    } catch (error) {
-        logError("Antwort lesen", error);
-        transaction.reject(error);
-    }
-}
-
-
-// Relaisstatus
-
-async function readStatus() {
-    const response = await rpc(
-        "Switch.GetStatus",
-        { id: 0 }
-    );
-
-    if (
-        typeof response.result?.output
-            !== "boolean"
-    ) {
-        throw new Error(
-            "Ungültige Statusantwort"
+            dataChar,
+            chunk,
+            "Data-Block " +
+            (Math.floor(offset / 20) + 1)
         );
     }
 
-    const on = response.result.output;
-
-    $("relay").textContent =
-        on ? "EIN" : "AUS";
-
-    $("relay").style.color =
-        on ? "#35d49a" : "#ffffff";
-
-    log("Relaisstatus: " + (on ? "EIN" : "AUS"));
+    log("RPC vollständig geschrieben");
+    log("Keine RPC-Antwort ausgewertet");
 }
 
 
-// Status aktualisieren
+// Schreibtest ohne Relaisbetätigung
 
-async function refresh() {
-    if (busy || !ready) return;
+async function testWrite() {
+    if (busy || !ready || tested) return;
 
     busy = true;
+    tested = false;
+
     updateButtons();
 
+    $("status").textContent =
+        "Schreibtest läuft ...";
+
     try {
-        await readStatus();
+        log("------------------------");
+        log("Manueller Schreibtest gestartet");
+
+        await sendRPC(
+            "Switch.GetStatus",
+            { id: 0 }
+        );
+
+        log("SCHREIBTEST ERFOLGREICH");
+
+        $("status").textContent =
+            "🟢 Schreibzugriff erfolgreich";
+
+        // Neue Verbindung vor einem Schaltbefehl:
+        // Die ungelesene Testantwort wird nicht
+        // in derselben Sitzung weiterverwendet.
+
+        const currentDevice = device;
+
+        currentDevice.removeEventListener(
+            "gattserverdisconnected",
+            disconnected
+        );
+
+        currentDevice.gatt.disconnect();
+
+        ready = false;
+
+        log("Neue GATT-Sitzung nach Schreibtest");
+
+        await new Promise(
+            resolve => setTimeout(resolve, 500)
+        );
+
+        server =
+            await currentDevice.gatt.connect();
+
+        currentDevice.addEventListener(
+            "gattserverdisconnected",
+            disconnected
+        );
+
+        const service =
+            await server.getPrimaryService(
+                SERVICE
+            );
+
+        dataChar =
+            await service.getCharacteristic(DATA);
+
+        txChar =
+            await service.getCharacteristic(TX);
+
+        ready = true;
+        tested = true;
+
+        $("connection").textContent =
+            "🟢 Bluetooth verbunden";
+
+        log("Impulstaster freigegeben");
 
     } catch (error) {
-        setRelayUnknown();
+        tested = false;
         ready = false;
-        logError("Statusabfrage", error);
+
+        $("status").textContent =
+            "🔴 Schreibtest fehlgeschlagen";
+
+        logError("Schreibtest", error);
+
+        if (device?.gatt?.connected) {
+            device.gatt.disconnect();
+        }
 
     } finally {
         busy = false;
@@ -904,18 +663,19 @@ async function refresh() {
 }
 
 
-// 0,5-Sekunden-Impuls
+// Impuls auslösen
 
 async function pulse() {
-    if (busy || !ready) return;
+    if (busy || !ready || !tested) return;
 
     busy = true;
     updateButtons();
 
     try {
-        log("Starte 0,5-Sekunden-Impuls");
+        log("------------------------");
+        log("Sende 0,5-Sekunden-Impuls");
 
-        await rpc(
+        await sendRPC(
             "Switch.Set",
             {
                 id: 0,
@@ -924,18 +684,13 @@ async function pulse() {
             }
         );
 
-        log("Impuls vom Shelly bestätigt");
+        $("status").textContent =
+            "Impuls gesendet – nicht bestätigt";
 
-        await new Promise(
-            resolve => setTimeout(resolve, 900)
-        );
-
-        await readStatus();
+        log("Schreibvorgang abgeschlossen");
+        log("Relaiszustand nicht überprüft");
 
     } catch (error) {
-        ready = false;
-        setRelayUnknown();
-
         logError("Impuls", error);
 
         alert(
@@ -944,6 +699,16 @@ async function pulse() {
         );
 
     } finally {
+        // Keine weiteren Befehle in einer Sitzung
+        // mit ungelesener RPC-Antwort.
+
+        tested = false;
+        ready = false;
+
+        if (device?.gatt?.connected) {
+            device.gatt.disconnect();
+        }
+
         busy = false;
         updateButtons();
     }
@@ -956,20 +721,20 @@ $("connect").addEventListener(
     "click", connect
 );
 
+$("test").addEventListener(
+    "click", testWrite
+);
+
+$("pulse").addEventListener(
+    "click", pulse
+);
+
 $("disconnect").addEventListener(
     "click", () => {
         if (device?.gatt?.connected) {
             device.gatt.disconnect();
         }
     }
-);
-
-$("refresh").addEventListener(
-    "click", refresh
-);
-
-$("pulse").addEventListener(
-    "click", pulse
 );
 
 $("clearLog").addEventListener(
@@ -997,8 +762,10 @@ $("copyLog").addEventListener(
 
 // Startdiagnose
 
-log("ShellyBLEControl Version 2.1");
-log("Schreibmodus: Legacy bevorzugt");
+log("ShellyBLEControl Version 2.2");
+log("Modus: Nur Senden");
+log("RX-Notifications: Deaktiviert");
+log("Automatische Statusabfrage: Deaktiviert");
 
 log(
     "HTTPS: " +
