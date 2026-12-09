@@ -7,11 +7,6 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover">
 
 <meta name="theme-color" content="#080d1b">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style"
-      content="black-translucent">
-<meta name="apple-mobile-web-app-title"
-      content="Shelly Control">
 
 <title>Shelly Control</title>
 
@@ -135,6 +130,7 @@ svg {
 
 .indicator.waiting {
     background: #f4ba52;
+    box-shadow: 0 0 12px #f4ba5266;
 }
 
 button {
@@ -157,6 +153,10 @@ button:disabled {
 
 button:active:not(:disabled) {
     transform: scale(0.98);
+}
+
+button[hidden] {
+    display: none !important;
 }
 
 #connect {
@@ -187,7 +187,7 @@ button:active:not(:disabled) {
         135deg, #379aff, #1459d4
     );
     box-shadow: 0 12px 35px #1766e944;
-    margin: 6px 0 18px;
+    margin: 6px 0 20px;
 }
 
 #pulse svg {
@@ -283,6 +283,8 @@ footer {
     <div class="subtitle">SMART RELAY CONTROLLER</div>
 </header>
 
+<!-- VERBINDUNG -->
+
 <section class="card">
     <div class="label">VERBINDUNG</div>
 
@@ -295,6 +297,7 @@ footer {
 
         <div class="grow">
             <div class="device">Shelly 1 Gen4</div>
+
             <div id="connection" class="detail">
                 Nicht verbunden
             </div>
@@ -312,6 +315,25 @@ footer {
     </button>
 </section>
 
+
+<!-- IMPULSTASTER -->
+
+<button id="pulse" disabled>
+    <svg viewBox="0 0 24 24">
+        <path d="M12 2v10"/>
+        <path d="M18.4 5.6a9 9 0 1 1-12.8 0"/>
+    </svg>
+
+    <span id="pulseTitle">
+        IMPULS AUSLÖSEN
+    </span>
+
+    <small>0,5 Sekunden</small>
+</button>
+
+
+<!-- RELAISSTATUS -->
+
 <section class="card">
     <div class="label">RELAISSTATUS</div>
 
@@ -327,6 +349,7 @@ footer {
             <div id="relay" class="unknown">
                 UNBEKANNT
             </div>
+
             <div id="relayDetail" class="detail">
                 Keine Verbindung
             </div>
@@ -338,26 +361,22 @@ footer {
     </button>
 </section>
 
-<button id="pulse" disabled>
-    <svg viewBox="0 0 24 24">
-        <path d="M12 2v10"/>
-        <path d="M18.4 5.6a9 9 0 1 1-12.8 0"/>
-    </svg>
 
-    <span id="pulseTitle">
-        IMPULS AUSLÖSEN
-    </span>
-
-    <small>0,5 Sekunden</small>
-</button>
+<!-- STATUSMELDUNG -->
 
 <div id="message" aria-live="polite">
-    Bitte zuerst mit dem Shelly verbinden.
+    Suche gespeicherten Shelly ...
 </div>
+
+
+<!-- VERBINDUNG TRENNEN -->
 
 <button id="disconnect" disabled>
     Verbindung trennen
 </button>
+
+
+<!-- DIAGNOSE -->
 
 <details>
     <summary>Diagnoseprotokoll anzeigen</summary>
@@ -371,7 +390,7 @@ footer {
 </details>
 
 <footer>
-    ShellyBLEControl · Version 3.0
+    ShellyBLEControl · Version 3.1
 </footer>
 
 </main>
@@ -379,7 +398,9 @@ footer {
 <script>
 "use strict";
 
-// Shelly BLE RPC UUIDs
+// ========================================
+// SHELLY BLUETOOTH UUIDs
+// ========================================
 
 const SERVICE =
     "5f6d4f53-5f52-5043-5f53-56435f49445f";
@@ -414,13 +435,17 @@ let pending = null;
 let session = 0;
 let relayOutput = null;
 
+let manuallyDisconnected = false;
+
 const $ = id => document.getElementById(id);
 
 const sleep = ms =>
     new Promise(resolve => setTimeout(resolve, ms));
 
 
-// Diagnose
+// ========================================
+// DIAGNOSE
+// ========================================
 
 function log(message) {
     const time = new Date().toLocaleTimeString();
@@ -460,7 +485,9 @@ function showMessage(message) {
 }
 
 
-// Benutzeroberfläche
+// ========================================
+// BENUTZEROBERFLÄCHE
+// ========================================
 
 function setConnection(text, state) {
     $("connection").textContent = text;
@@ -494,7 +521,14 @@ function updateButtons() {
     const connected =
         Boolean(device?.gatt?.connected);
 
-    $("connect").disabled = busy || connected;
+    $("connect").disabled =
+        busy || connected;
+
+    // Verbindungstaster bei aktiver
+    // Verbindung ausblenden.
+
+    $("connect").hidden =
+        connected && ready;
 
     $("disconnect").disabled =
         !connected || busy;
@@ -510,7 +544,9 @@ function updateButtons() {
 }
 
 
-// RPC-Abbruch
+// ========================================
+// RPC ABBRECHEN
+// ========================================
 
 function rejectPending(error) {
     const p = pending;
@@ -525,7 +561,9 @@ function rejectPending(error) {
 }
 
 
-// Bluetooth-Verbindung beenden
+// ========================================
+// VERBINDUNG ZURÜCKSETZEN
+// ========================================
 
 function resetConnection() {
     session++;
@@ -560,7 +598,9 @@ function disconnected(event) {
 
     resetConnection();
 
-    showMessage("Bluetooth-Verbindung getrennt.");
+    showMessage(
+        "Bluetooth-Verbindung getrennt."
+    );
 
     log("Bluetooth getrennt");
 }
@@ -576,10 +616,14 @@ function disconnectNow() {
 }
 
 
-// ArrayBuffer-Schreibverfahren aus Version 2.3
+// ========================================
+// ARRAYBUFFER SCHREIBVERFAHREN
+// ========================================
 
 function toArrayBuffer(bytes) {
-    const copy = new Uint8Array(bytes.byteLength);
+    const copy = new Uint8Array(
+        bytes.byteLength
+    );
 
     copy.set(bytes);
 
@@ -625,13 +669,18 @@ function encodeLength(length) {
 }
 
 
-// RX-Notification empfangen
+// ========================================
+// RX NOTIFICATION EMPFANGEN
+// ========================================
 
 function onRX(event) {
     const p = pending;
 
     if (!p || p.session !== session) {
-        log("RX ohne aktive RPC-Anfrage ignoriert");
+        log(
+            "RX ohne aktive RPC-Anfrage ignoriert"
+        );
+
         return;
     }
 
@@ -652,13 +701,18 @@ function onRX(event) {
 
         const length = view.getUint32(0, false);
 
-        if (length === 0 || length > MAX_RESPONSE) {
+        if (
+            length === 0 ||
+            length > MAX_RESPONSE
+        ) {
             throw new Error(
                 "Ungültige Antwortlänge: " + length
             );
         }
 
-        log("RX: " + length + " Bytes angekündigt");
+        log(
+            "RX: " + length + " Bytes angekündigt"
+        );
 
         if (p.rxLength !== null || p.reading) {
             throw new Error(
@@ -667,9 +721,6 @@ function onRX(event) {
         }
 
         p.rxLength = length;
-
-        // Erst lesen, wenn alle Schreibvorgänge
-        // abgeschlossen sind.
 
         if (p.writeDone) {
             readResponse(p);
@@ -681,7 +732,9 @@ function onRX(event) {
 }
 
 
-// RPC-Antwort vollständig lesen
+// ========================================
+// RPC ANTWORT LESEN
+// ========================================
 
 async function readResponse(p) {
     if (
@@ -697,6 +750,7 @@ async function readResponse(p) {
 
     try {
         const length = p.rxLength;
+
         const result = new Uint8Array(length);
 
         let offset = 0;
@@ -709,7 +763,8 @@ async function readResponse(p) {
                 return;
             }
 
-            const value = await dataChar.readValue();
+            const value =
+                await dataChar.readValue();
 
             if (
                 pending !== p ||
@@ -718,7 +773,10 @@ async function readResponse(p) {
                 return;
             }
 
-            if (!value || value.byteLength === 0) {
+            if (
+                !value ||
+                value.byteLength === 0
+            ) {
                 throw new Error(
                     "Leerer Bluetooth-Datenblock"
                 );
@@ -787,7 +845,9 @@ async function readResponse(p) {
 }
 
 
-// RPC senden und Antwort abwarten
+// ========================================
+// RPC SENDEN
+// ========================================
 
 async function rpc(method, params) {
     if (
@@ -817,7 +877,9 @@ async function rpc(method, params) {
     };
 
     const json = JSON.stringify(request);
-    const bytes = new TextEncoder().encode(json);
+
+    const bytes =
+        new TextEncoder().encode(json);
 
     let resolveResponse;
     let rejectResponse;
@@ -828,9 +890,6 @@ async function rpc(method, params) {
             rejectResponse = reject;
         }
     );
-
-    // Verhindert unbehandelte Promise-Fehler,
-    // falls RX während des Schreibens fehlschlägt.
 
     responsePromise.catch(() => {});
 
@@ -912,7 +971,9 @@ async function rpc(method, params) {
 }
 
 
-// Tatsächlichen Relaisstatus abfragen
+// ========================================
+// RELAISSTATUS ABFRAGEN
+// ========================================
 
 async function updateStatus() {
     const result = await rpc(
@@ -924,7 +985,10 @@ async function updateStatus() {
         !result ||
         typeof result.output !== "boolean"
     ) {
-        setRelay(null, "Ungültige Statusantwort");
+        setRelay(
+            null,
+            "Ungültige Statusantwort"
+        );
 
         throw new Error(
             "Relaisstatus fehlt in RPC-Antwort"
@@ -946,26 +1010,191 @@ async function updateStatus() {
 }
 
 
-// Bluetooth verbinden
+// ========================================
+// NEU: GESPEICHERTEN SHELLY SUCHEN
+// ========================================
+
+async function findSavedDevice() {
+    if (!navigator.bluetooth) {
+        return null;
+    }
+
+    // Bereits ausgewähltes Gerät innerhalb
+    // derselben Browsersitzung verwenden.
+
+    if (
+        device &&
+        device.name === DEVICE_NAME
+    ) {
+        log(
+            "Shelly aus aktueller Sitzung gefunden"
+        );
+
+        return device;
+    }
+
+    // Dauerhaft freigegebene Geräte suchen.
+
+    if (
+        typeof navigator.bluetooth.getDevices
+        !== "function"
+    ) {
+        log(
+            "getDevices() wird nicht unterstützt"
+        );
+
+        return null;
+    }
+
+    try {
+        log(
+            "Suche bereits freigegebene Geräte"
+        );
+
+        const devices =
+            await navigator.bluetooth.getDevices();
+
+        log(
+            "Gespeicherte Geräte: " +
+            devices.length
+        );
+
+        const saved = devices.find(
+            d => d.name === DEVICE_NAME
+        );
+
+        if (saved) {
+            log(
+                "Gespeicherter Shelly gefunden"
+            );
+
+            return saved;
+        }
+
+        log(
+            "Kein gespeicherter Shelly gefunden"
+        );
+
+        return null;
+
+    } catch (error) {
+        log(
+            "Gerätespeicher: " +
+            errorText(error)
+        );
+
+        return null;
+    }
+}
+
+
+// ========================================
+// BLUETOOTH VERBINDUNG AUFBAUEN
+// ========================================
+
+async function connectDevice(selectedDevice) {
+    if (!selectedDevice) {
+        throw new Error(
+            "Kein Bluetooth-Gerät ausgewählt"
+        );
+    }
+
+    if (device) {
+        device.removeEventListener(
+            "gattserverdisconnected",
+            disconnected
+        );
+    }
+
+    device = selectedDevice;
+
+    device.addEventListener(
+        "gattserverdisconnected",
+        disconnected
+    );
+
+    session++;
+
+    server = await device.gatt.connect();
+
+    log("GATT verbunden");
+
+    const service =
+        await server.getPrimaryService(
+            SERVICE
+        );
+
+    dataChar =
+        await service.getCharacteristic(
+            DATA
+        );
+
+    txChar =
+        await service.getCharacteristic(
+            TX
+        );
+
+    rxChar =
+        await service.getCharacteristic(
+            RX
+        );
+
+    log("Alle Characteristics gefunden");
+
+    rxChar.addEventListener(
+        "characteristicvaluechanged",
+        onRX
+    );
+
+    await rxChar.startNotifications();
+
+    log("RX-Notifications aktiviert");
+
+    setConnection(
+        "Bluetooth verbunden",
+        "online"
+    );
+
+    await updateStatus();
+
+    ready = true;
+
+    showMessage(
+        relayOutput
+            ? "Relais ist eingeschaltet."
+            : "Bereit für 0,5-Sekunden-Impuls."
+    );
+
+    log("VERBINDUNG BEREIT");
+}
+
+
+// ========================================
+// NEU: MANUELL VERBINDEN
+// ========================================
 
 async function connect() {
-    if (busy) return;
+    if (busy || ready) return;
 
     busy = true;
     ready = false;
+    manuallyDisconnected = false;
 
     updateButtons();
 
-    setConnection("Verbinde ...", "waiting");
-    setRelay(null, "Status wird abgefragt");
+    setConnection(
+        "Verbinde ...",
+        "waiting"
+    );
 
-    showMessage(
-        "Bitte Shelly auswählen."
+    setRelay(
+        null,
+        "Status wird abgefragt"
     );
 
     try {
         log("------------------------");
-        log("Verbindungsaufbau");
+        log("Manueller Verbindungsaufbau");
 
         if (!navigator.bluetooth) {
             throw new Error(
@@ -973,81 +1202,43 @@ async function connect() {
             );
         }
 
-        if (device) {
-            device.removeEventListener(
-                "gattserverdisconnected",
-                disconnected
+        let selectedDevice = null;
+
+        // Gerät aus derselben Sitzung
+        // direkt wiederverwenden.
+
+        if (
+            device &&
+            device.name === DEVICE_NAME
+        ) {
+            selectedDevice = device;
+
+            log(
+                "Direkte Verbindung ohne Geräteauswahl"
             );
+
+        } else {
+            // Die Geräteauswahl wird unmittelbar
+            // durch den Tastendruck gestartet.
+
+            log("Geräteauswahl erforderlich");
+
+            showMessage(
+                "Bitte Shelly auswählen."
+            );
+
+            selectedDevice =
+                await navigator.bluetooth.requestDevice({
+                    filters: [
+                        { name: DEVICE_NAME }
+                    ],
+                    optionalServices: [
+                        SERVICE
+                    ]
+                });
         }
 
-        device =
-            await navigator.bluetooth.requestDevice({
-                filters: [
-                    { name: DEVICE_NAME }
-                ],
-                optionalServices: [
-                    SERVICE
-                ]
-            });
-
-        device.addEventListener(
-            "gattserverdisconnected",
-            disconnected
-        );
-
-        session++;
-
-        server = await device.gatt.connect();
-
-        log("GATT verbunden");
-
-        const service =
-            await server.getPrimaryService(
-                SERVICE
-            );
-
-        dataChar =
-            await service.getCharacteristic(
-                DATA
-            );
-
-        txChar =
-            await service.getCharacteristic(
-                TX
-            );
-
-        rxChar =
-            await service.getCharacteristic(
-                RX
-            );
-
-        log("Alle Characteristics gefunden");
-
-        rxChar.addEventListener(
-            "characteristicvaluechanged",
-            onRX
-        );
-
-        await rxChar.startNotifications();
-
-        log("RX-Notifications aktiviert");
-
-        setConnection(
-            "Bluetooth verbunden",
-            "online"
-        );
-
-        await updateStatus();
-
-        ready = true;
-
-        showMessage(
-            relayOutput
-                ? "Relais ist eingeschaltet."
-                : "Bereit für 0,5-Sekunden-Impuls."
-        );
-
-        log("VERBINDUNG BEREIT");
+        await connectDevice(selectedDevice);
 
     } catch (error) {
         log(
@@ -1057,9 +1248,15 @@ async function connect() {
 
         disconnectNow();
 
+        // Ungültige gespeicherte Referenz
+        // verwerfen. Beim nächsten Tastendruck
+        // kann das Gerät neu ausgewählt werden.
+
+        device = null;
+
         showMessage(
-            "Verbindungsfehler: " +
-            errorText(error)
+            "Verbindung fehlgeschlagen. " +
+            "Bitte erneut verbinden."
         );
 
     } finally {
@@ -1070,7 +1267,113 @@ async function connect() {
 }
 
 
-// 0,5-Sekunden-Impuls
+// ========================================
+// NEU: AUTOMATISCH VERBINDEN
+// ========================================
+
+async function autoConnect() {
+    if (
+        busy ||
+        ready ||
+        manuallyDisconnected
+    ) {
+        return;
+    }
+
+    if (!navigator.bluetooth) {
+        log(
+            "Web Bluetooth nicht verfügbar"
+        );
+
+        showMessage(
+            "Bitte die App in Safari " +
+            "mit beacio öffnen."
+        );
+
+        return;
+    }
+
+    busy = true;
+
+    updateButtons();
+
+    setConnection(
+        "Suche Shelly ...",
+        "waiting"
+    );
+
+    showMessage(
+        "Suche gespeicherten Shelly ..."
+    );
+
+    try {
+        log("------------------------");
+        log("Automatischer Verbindungsversuch");
+
+        const saved =
+            await findSavedDevice();
+
+        if (!saved) {
+            setConnection(
+                "Nicht verbunden",
+                ""
+            );
+
+            showMessage(
+                "Bitte mit dem Shelly verbinden."
+            );
+
+            log(
+                "Manuelle Geräteauswahl erforderlich"
+            );
+
+            return;
+        }
+
+        setConnection(
+            "Verbinde automatisch ...",
+            "waiting"
+        );
+
+        showMessage(
+            "Bluetooth-Verbindung wird aufgebaut."
+        );
+
+        log(
+            "Direkte Verbindung ohne Popup"
+        );
+
+        await connectDevice(saved);
+
+        log(
+            "AUTOMATISCHE VERBINDUNG ERFOLGREICH"
+        );
+
+    } catch (error) {
+        log(
+            "AutoConnect fehlgeschlagen: " +
+            errorText(error)
+        );
+
+        disconnectNow();
+
+        device = null;
+
+        showMessage(
+            "Bitte manuell mit dem Shelly verbinden."
+        );
+
+    } finally {
+        busy = false;
+
+        updateButtons();
+    }
+}
+
+
+// ========================================
+// 0,5 SEKUNDEN IMPULS
+// ========================================
 
 async function pulse() {
     if (
@@ -1094,7 +1397,10 @@ async function pulse() {
 
     try {
         log("------------------------");
-        log("0,5-Sekunden-Impuls gestartet");
+
+        log(
+            "0,5-Sekunden-Impuls gestartet"
+        );
 
         // Vor dem Schalten den aktuellen
         // Relaiszustand erneut prüfen.
@@ -1125,18 +1431,22 @@ async function pulse() {
             }
         );
 
-        log("Schaltbefehl vom Shelly bestätigt");
-
-        showMessage(
-            "Impuls bestätigt. Prüfe Relaisstatus ..."
+        log(
+            "Schaltbefehl vom Shelly bestätigt"
         );
 
-        // Die Abschaltung übernimmt der Shelly.
-        // Der Browser wartet nur auf die Kontrolle.
+        showMessage(
+            "Impuls bestätigt. " +
+            "Prüfe Relaisstatus ..."
+        );
+
+        // Die Abschaltung übernimmt
+        // der Shelly selbst.
 
         await sleep(700);
 
-        const output = await updateStatus();
+        const output =
+            await updateStatus();
 
         if (output === false) {
             showMessage(
@@ -1151,7 +1461,9 @@ async function pulse() {
                 "Bitte Shelly kontrollieren."
             );
 
-            log("WARNUNG: Relais weiterhin EIN");
+            log(
+                "WARNUNG: Relais weiterhin EIN"
+            );
         }
 
     } catch (error) {
@@ -1183,7 +1495,9 @@ async function pulse() {
 }
 
 
-// Status manuell aktualisieren
+// ========================================
+// STATUS MANUELL AKTUALISIEREN
+// ========================================
 
 async function refresh() {
     if (busy || !ready) return;
@@ -1219,7 +1533,9 @@ async function refresh() {
 }
 
 
-// Schaltflächen
+// ========================================
+// SCHALTFLÄCHEN
+// ========================================
 
 $("connect").addEventListener(
     "click", connect
@@ -1235,10 +1551,16 @@ $("refresh").addEventListener(
 
 $("disconnect").addEventListener(
     "click", () => {
+        manuallyDisconnected = true;
+
         disconnectNow();
 
         showMessage(
             "Verbindung manuell getrennt."
+        );
+
+        log(
+            "Automatische Verbindung pausiert"
         );
     }
 );
@@ -1270,33 +1592,51 @@ $("copyLog").addEventListener(
 );
 
 
-// Beim Zurückkehren zur App Status prüfen
+// ========================================
+// BEIM ZURÜCKKEHREN ZUR APP
+// ========================================
 
 document.addEventListener(
     "visibilitychange",
     () => {
         if (
-            document.visibilityState === "visible" &&
-            ready &&
-            !busy
+            document.visibilityState !== "visible" ||
+            busy ||
+            manuallyDisconnected
         ) {
-            if (device?.gatt?.connected) {
-                refresh();
+            return;
+        }
 
-            } else {
+        if (
+            ready &&
+            device?.gatt?.connected
+        ) {
+            refresh();
+
+        } else {
+            if (ready) {
                 resetConnection();
             }
+
+            autoConnect();
         }
     }
 );
 
 
-// Startdiagnose
+// ========================================
+// STARTDIAGNOSE
+// ========================================
 
-log("ShellyBLEControl Version 3.0");
-log("Modus: Vollständige BLE-RPC-Kommunikation");
+log("ShellyBLEControl Version 3.1");
+
+log(
+    "Modus: Vollständige BLE-RPC-Kommunikation"
+);
+
 log("Impulsdauer: 0,5 Sekunden");
 log("Schreibformat: ArrayBuffer");
+log("Automatische Verbindung: Aktiv");
 
 log(
     "HTTPS: " +
@@ -1310,9 +1650,27 @@ log(
         : "Nicht verfügbar")
 );
 
+log(
+    "getDevices(): " +
+    (
+        navigator.bluetooth &&
+        typeof navigator.bluetooth.getDevices
+            === "function"
+            ? "Verfügbar"
+            : "Nicht verfügbar"
+    )
+);
+
 log("Bereit zum Verbindungsaufbau");
 
 updateButtons();
+
+
+// ========================================
+// AUTOMATISCHER START
+// ========================================
+
+setTimeout(autoConnect, 500);
 
 </script>
 </body>
