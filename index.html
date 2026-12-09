@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080d1b">
+<title>ShellyBLEControl</title>
+<style>
+:root{color-scheme:dark;--bg:#080d1b;--panel:#121b2e;--muted:#91a0b8;--blue:#2785ff;--line:#26334b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#1a3155 0,#080d1b 55%);color:#f5f8ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:calc(22px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:0 auto}
+header{text-align:center;margin:14px 0 28px}
+.kicker{font-size:12px;letter-spacing:2.4px;color:#8fbaff;font-weight:700}
+h1{font-size:27px;margin:9px 0 5px;letter-spacing:.3px}
+.sub{font-size:13px;color:var(--muted)}
+.card{background:linear-gradient(145deg,rgba(24,36,59,.96),rgba(15,24,41,.96));border:1px solid var(--line);border-radius:22px;padding:19px;margin:14px 0;box-shadow:0 12px 35px #0003}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px;font-weight:700}
+.value{font-size:15px;font-weight:650;margin-top:6px}
+.dot{width:9px;height:9px;border-radius:50%;background:#68758a;display:inline-block;margin-right:8px}
+.dot.on{background:#35d49a;box-shadow:0 0 12px #35d49a88}
+button{font:inherit;border:0;cursor:pointer}
+.connect{width:100%;padding:16px;border-radius:15px;background:#243957;color:#fff;font-size:16px;font-weight:700;margin-top:14px}
+.connect:disabled,.pulse:disabled{opacity:.42;cursor:not-allowed}
+.status{text-align:center;padding:25px 10px 19px}
+.status .state{font-size:34px;font-weight:800;letter-spacing:1px;margin:8px 0}
+.status .hint{font-size:13px;color:var(--muted)}
+.pulse{width:100%;min-height:112px;border-radius:24px;background:linear-gradient(135deg,#3999ff,#1766e9 65%,#1253c7);color:white;font-size:23px;font-weight:800;letter-spacing:.3px;box-shadow:0 12px 28px #1265df55;margin:9px 0 5px}
+.pulse small{display:block;font-size:12px;font-weight:600;opacity:.86;margin-top:7px;letter-spacing:.7px}
+.secondary{background:#202d43;color:#dce8fa;border:1px solid #35445e;border-radius:13px;padding:13px 15px;font-size:14px;font-weight:650}
+.actions{display:flex;gap:10px;margin-top:14px}
+.actions button{flex:1}
+.note{font-size:12px;line-height:1.5;color:var(--muted);text-align:center;margin:18px 8px}
+#log{font:12px/1.5 ui-monospace,Menlo,monospace;color:#aabbd4;white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="kicker">BLUETOOTH LE · GEN4</div>
+ <h1>SHELLY CONTROL</h1>
+ <div class="sub">Private Shelly BLE controller</div>
+</header>
+
+<section class="card">
+ <div class="row">
+  <div><div class="label">Verbindung</div><div class="value"><span id="dot" class="dot"></span><span id="connection">Nicht verbunden</span></div></div>
+  <div class="label" id="deviceShort">Shelly 1 Gen4</div>
+ </div>
+ <button class="connect" id="connect">Mit Shelly verbinden</button>
+ <div class="actions">
+  <button class="secondary" id="refresh" disabled>Status aktualisieren</button>
+  <button class="secondary" id="disconnect" disabled>Trennen</button>
+ </div>
+</section>
+
+<section class="card status">
+ <div class="label">Relaisstatus</div>
+ <div class="state" id="relayState">— —</div>
+ <div class="hint" id="relayHint">Bitte zuerst verbinden</div>
+</section>
+
+<button class="pulse" id="pulse" disabled>IMPULS AUSLÖSEN<small>Fester Schaltimpuls · 0,5 Sekunden</small></button>
+
+<section class="card">
+ <div class="label">Geräteinformationen</div>
+ <div class="value" id="deviceName">Shelly1G4-7C2C677DF9F0</div>
+ <div class="sub" style="margin-top:7px">Bluetooth Low Energy · RPC</div>
+</section>
+
+<section class="card">
+ <div class="label" style="margin-bottom:10px">Verbindungsprotokoll</div>
+ <div id="log">Bereit.</div>
+</section>
+<p class="note">Der Impuls schaltet das Relais für 0,5 Sekunden ein und danach automatisch aus. Bitte zunächst ohne gefährliche oder netzspannungsführende Last testen.</p>
+</main>
+
+<script>
+(() => {
+"use strict";
+const SERVICE = "5f6d4f53-5f52-5043-5f53-56435f49445f";
+const DATA = "5f6d4f53-5f52-5043-5f64-6174615f5f5f";
+const TX = "5f6d4f53-5f52-5043-5f74-785f63746c5f";
+const RX = "5f6d4f53-5f52-5043-5f72-785f63746c5f";
+const TARGET = "Shelly1G4-7C2C677DF9F0";
+const $ = id => document.getElementById(id);
+let device=null, server=null, dataChar=null, txChar=null, rxChar=null;
+let responseWaiter=null, responseLength=null, readingResponse=false;
+
+function log(message){
+ const el=$("log");
+ const stamp=new Date().toLocaleTimeString();
+ el.textContent += "\n"+stamp+"  "+message;
+ el.scrollTop=el.scrollHeight;
+}
+function setConnected(yes){
+ $("dot").classList.toggle("on",yes);
+ $("connection").textContent=yes?"Verbunden":"Nicht verbunden";
+ $("connect").disabled=yes;
+ $("refresh").disabled=!yes;
+ $("disconnect").disabled=!yes;
+ $("pulse").disabled=!yes;
+}
+function u32be(n){return new Uint8Array([(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255]);}
+function readU32be(bytes){return ((bytes[0]<<24)>>>0)+(bytes[1]<<16)+(bytes[2]<<8)+bytes[3];}
+function concat(parts,total){
+ const out=new Uint8Array(total);let offset=0;
+ for(const p of parts){const take=Math.min(p.length,total-offset);out.set(p.subarray(0,take),offset);offset+=take;if(offset>=total)break;}
+ return out;
+}
+function writeChunkSize(){return 20;}
+
+async function readRpcResponse(length){
+ if(readingResponse) throw new Error("Antwort wird bereits gelesen");
+ readingResponse=true;
+ try{
+  const parts=[];let total=0;let attempts=0;
+  while(total<length && attempts<40){
+   attempts++;
+   const value=await dataChar.readValue();
+   const bytes=new Uint8Array(value.buffer,value.byteOffset,value.byteLength);
+   if(bytes.length===0) throw new Error("Leerer BLE-Datenblock");
+   parts.push(new Uint8Array(bytes));total+=bytes.length;
+  }
+  if(total<length) throw new Error("Antwort unvollständig ("+total+"/"+length+" Bytes)");
+  const payload=concat(parts,length);
+  const text=new TextDecoder().decode(payload);
+  let parsed;try{parsed=JSON.parse(text);}catch{throw new Error("Ungültige JSON-Antwort: "+text);}
+  if(responseWaiter){responseWaiter.resolve(parsed);responseWaiter=null;}
+ }catch(e){if(responseWaiter){responseWaiter.reject(e);responseWaiter=null;}throw e;}
+ finally{readingResponse=false;responseLength=null;}
+}
+async function onRx(event){
+ const bytes=new Uint8Array(event.target.value.buffer,event.target.value.byteOffset,event.target.value.byteLength);
+ if(bytes.length>=4){
+  const n=readU32be(bytes);
+  if(n>0 && n<65536){responseLength=n;try{await readRpcResponse(n);}catch(e){log("Antwortfehler: "+e.message);}}
+ }
+}
+function rpc(method,params){
+ if(!dataChar||!txChar||!rxChar)return Promise.reject(new Error("Nicht verbunden"));
+ const json=JSON.stringify({id:1,src:"shellyblecontrol",method,params});
+ const payload=new TextEncoder().encode(json);
+ return new Promise(async(resolve,reject)=>{
+  responseWaiter={resolve,reject};
+  try{
+   await txChar.writeValueWithResponse(u32be(payload.length));
+   for(let i=0;i<payload.length;i+=writeChunkSize()){
+    await dataChar.writeValueWithResponse(payload.slice(i,i+writeChunkSize()));
+   }
+   log("RPC gesendet: "+method);
+  }catch(e){responseWaiter=null;reject(e);}
+  setTimeout(()=>{if(responseWaiter){responseWaiter=null;reject(new Error("Zeitüberschreitung: keine Shelly-Antwort"));}},7000);
+ });
+}
+async function updateStatus(){
+ const result=await rpc("Switch.GetStatus",{id:0});
+ const status=result.result||result;
+ const on=!!status.output;
+ $("relayState").textContent=on?"EIN":"AUS";
+ $("relayState").style.color=on?"#55dca9":"#f5f8ff";
+ $("relayHint").textContent="Shelly meldet den aktuellen Relaiszustand";
+ log("Relaisstatus: "+(on?"EIN":"AUS"));
+}
+async function connect(){
+ try{
+  if(!navigator.bluetooth){throw new Error("Web Bluetooth nicht verfügbar. beacio in Safari aktivieren und HTTPS verwenden.");}
+  log("Suche Shelly…");
+  device=await navigator.bluetooth.requestDevice({
+   filters:[{name:TARGET}],
+   optionalServices:[SERVICE]
+  });
+  device.addEventListener("gattserverdisconnected",()=>{
+   server=null;dataChar=txChar=rxChar=null;setConnected(false);
+   $("relayState").textContent="— —";$("relayHint").textContent="Verbindung getrennt";
+   log("Bluetooth-Verbindung getrennt");
+  });
+  server=await device.gatt.connect();
+  const service=await server.getPrimaryService(SERVICE);
+  dataChar=await service.getCharacteristic(DATA);
+  txChar=await service.getCharacteristic(TX);
+  rxChar=await service.getCharacteristic(RX);
+  await rxChar.startNotifications();
+  rxChar.addEventListener("characteristicvaluechanged",onRx);
+  $("deviceName").textContent=device.name||TARGET;
+  setConnected(true);
+  log("Verbunden mit "+(device.name||TARGET));
+  await updateStatus();
+ }catch(e){log("Verbindung fehlgeschlagen: "+e.message);$("relayHint").textContent=e.message;setConnected(false);}
+}
+async function pulse(){
+ $("pulse").disabled=true;
+ try{
+  await rpc("Switch.Set",{id:0,on:true,toggle_after:0.5});
+  log("0,5-Sekunden-Impuls ausgelöst");
+  setTimeout(()=>{if(server&&server.connected)updateStatus().catch(e=>log(e.message));},800);
+ }catch(e){log("Impuls fehlgeschlagen: "+e.message);alert("Impuls fehlgeschlagen: "+e.message);}
+ finally{$("pulse").disabled=!(server&&server.connected);}
+}
+$("connect").addEventListener("click",connect);
+$("refresh").addEventListener("click",()=>updateStatus().catch(e=>log("Statusfehler: "+e.message)));
+$("pulse").addEventListener("click",pulse);
+$("disconnect").addEventListener("click",()=>{
+ if(device&&device.gatt.connected)device.gatt.disconnect();
+});
+if(!window.isSecureContext)log("Hinweis: Diese Seite muss über HTTPS geöffnet werden.");
+if(!navigator.bluetooth)log("Web Bluetooth nicht erkannt. beacio-Erweiterung in Safari prüfen.");
+})();
+</script>
+</body>
+</html>
